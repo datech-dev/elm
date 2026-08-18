@@ -1,0 +1,73 @@
+name: Deploy ELM Comms to VPS
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. Checkout code ──────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Setup Node.js ──────────────────────────────────
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      # ── 3. Install dependencies ───────────────────────────
+      - name: Install dependencies
+        run: npm ci
+
+      # ── 4. Build production bundle ────────────────────────
+      - name: Build production bundle
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      # ── 5. Deploy to VPS via SSH ──────────────────────────
+      - name: Deploy to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: 22
+          source: "dist/*"
+          target: "/var/www/elm-comms/dist"
+          strip_components: 1
+          overwrite: true
+
+      # ── 6. Post-deploy: reload nginx ──────────────────────
+      - name: Reload Nginx on VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: 22
+          script: |
+            chown -R www-data:www-data /var/www/elm-comms/dist
+            chmod -R 755 /var/www/elm-comms/dist
+            systemctl reload nginx
+            echo "Deployment complete at $(date)"
+            echo "Live at: https://elm.zetalink.cloud"
+
+      # ── 7. Report deployment status ───────────────────────
+      - name: Deployment summary
+        run: |
+          echo "========================================"
+          echo "  ELM Comms deployed successfully!"
+          echo "  URL: https://elm.zetalink.cloud"
+          echo "  Commit: ${{ github.sha }}"
+          echo "  Branch: ${{ github.ref_name }}"
+          echo "  Triggered by: ${{ github.actor }}"
+          echo "========================================"
