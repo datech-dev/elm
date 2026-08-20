@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Wifi, FileText, MessageSquare,
   Network, UserCheck, BarChart3, Settings, Menu, Bell,
-  Search, ChevronLeft, Zap
+  ChevronLeft, Zap, Shield, User, LogOut, ChevronDown,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 
-const NAV = [
+const NAV_SECTIONS = [
   { label: 'Main', items: [
     { path: '/', icon: LayoutDashboard, label: 'Dashboard' },
   ]},
@@ -24,6 +25,7 @@ const NAV = [
   { label: 'Insights', items: [
     { path: '/reports', icon: BarChart3, label: 'Reports' },
     { path: '/settings', icon: Settings, label: 'Settings' },
+    { path: '/roles', icon: Shield, label: 'Roles & Permissions' },
   ]},
 ];
 
@@ -37,16 +39,55 @@ const PAGE_META = {
   '/staff': { title: 'Staff Management', sub: 'Employees & technicians' },
   '/reports': { title: 'Reports & Analytics', sub: 'Business intelligence' },
   '/settings': { title: 'Settings', sub: 'Business configuration' },
+  '/profile': { title: 'My Profile', sub: 'Account settings' },
+  '/roles': { title: 'Roles & Permissions', sub: 'Access control management' },
+};
+
+const ROLE_COLORS = {
+  Admin: '#c4b5fd',
+  Technician: '#67e8f9',
+  'Billing Agent': '#fbbf24',
+  Support: '#34d399',
 };
 
 export default function Layout() {
   const { complaints, sidebarOpen, setSidebarOpen } = useApp();
+  const { currentUser, canAccess, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const location = useLocation();
-  const openComplaints = complaints.filter(c => c.status === 'Open' || c.status === 'In Progress').length;
+  const navigate = useNavigate();
+  const userMenuRef = useRef(null);
 
+  const openComplaints = complaints.filter(c => c.status === 'Open' || c.status === 'In Progress').length;
   const pathKey = '/' + location.pathname.split('/')[1];
   const meta = PAGE_META[pathKey] || { title: 'ELM Comms', sub: '' };
+
+  // Close user menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleLogout = () => {
+    setUserMenuOpen(false);
+    logout();
+  };
+
+  const initials = currentUser?.name?.split(' ').map(w => w[0]).slice(0, 2).join('') || 'U';
+  const hue = (currentUser?.name?.charCodeAt(0) || 0) * 7 % 360;
+  const roleColor = ROLE_COLORS[currentUser?.role] || 'var(--primary-light)';
+
+  // Filter nav sections — only show items the user can access
+  const filteredSections = NAV_SECTIONS.map(section => ({
+    ...section,
+    items: section.items.filter(item => canAccess(item.path)),
+  })).filter(section => section.items.length > 0);
 
   return (
     <div className="app-layout">
@@ -71,7 +112,7 @@ export default function Layout() {
         </div>
 
         <nav className="sidebar-nav">
-          {NAV.map((section) => (
+          {filteredSections.map((section) => (
             <div key={section.label}>
               <div className="sidebar-section-label">{section.label}</div>
               {section.items.map((item) => {
@@ -99,7 +140,30 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="sidebar-footer">
+        {/* Sidebar user info */}
+        <div className="sidebar-user" style={{ padding: '12px 10px', borderTop: '1px solid var(--border)', flexShrink: 0 }}>
+          <NavLink
+            to="/profile"
+            className={`sidebar-item ${location.pathname === '/profile' ? 'active' : ''}`}
+            onClick={() => setMobileOpen(false)}
+            title={!sidebarOpen ? currentUser?.name : undefined}
+            style={{ marginBottom: 0 }}
+          >
+            <span className="sidebar-icon">
+              <div style={{
+                width: 20, height: 20, borderRadius: 6,
+                background: `hsl(${hue},70%,45%)`,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 9, fontWeight: 800, color: 'white',
+              }}>
+                {initials}
+              </div>
+            </span>
+            <div className="sidebar-label" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{currentUser?.name}</span>
+              <span style={{ fontSize: 11, color: roleColor }}>{currentUser?.role}</span>
+            </div>
+          </NavLink>
           <button
             className="sidebar-item"
             style={{ width: '100%', background: 'none', border: 'none', color: 'var(--text-secondary)' }}
@@ -125,14 +189,63 @@ export default function Layout() {
             {meta.sub && <p>{meta.sub}</p>}
           </div>
           <div className="header-actions">
-            <button className="header-btn">
-              <Search size={16} />
-            </button>
-            <button className="header-btn">
+            <button className="header-btn" title="Notifications">
               <Bell size={16} />
               {openComplaints > 0 && <span className="dot" />}
             </button>
-            <div className="header-avatar" title="Admin">A</div>
+
+            {/* User avatar dropdown */}
+            <div ref={userMenuRef} style={{ position: 'relative' }}>
+              <button
+                className="header-user-btn"
+                onClick={() => setUserMenuOpen(v => !v)}
+                title={currentUser?.name}
+              >
+                <div
+                  className="header-avatar"
+                  style={{ background: `linear-gradient(135deg, hsl(${hue},70%,45%), hsl(${(hue+60)%360},65%,35%))` }}
+                >
+                  {initials}
+                </div>
+                <div className="header-user-info">
+                  <span className="header-user-name">{currentUser?.name?.split(' ')[0]}</span>
+                  <span className="header-user-role" style={{ color: roleColor }}>{currentUser?.role}</span>
+                </div>
+                <ChevronDown size={14} style={{ color: 'var(--text-muted)', transform: userMenuOpen ? 'rotate(180deg)' : 'none', transition: 'var(--transition)' }} />
+              </button>
+
+              {/* Dropdown menu */}
+              {userMenuOpen && (
+                <div className="user-dropdown">
+                  <div className="user-dropdown-header">
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{currentUser?.name}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>@{currentUser?.username}</div>
+                    <span className="user-dropdown-role" style={{ background: roleColor + '22', color: roleColor, border: `1px solid ${roleColor}44` }}>
+                      {currentUser?.role}
+                    </span>
+                  </div>
+                  <div className="user-dropdown-divider" />
+                  <button
+                    className="user-dropdown-item"
+                    onClick={() => { navigate('/profile'); setUserMenuOpen(false); }}
+                  >
+                    <User size={14} /> My Profile
+                  </button>
+                  {canAccess('/roles') && (
+                    <button
+                      className="user-dropdown-item"
+                      onClick={() => { navigate('/roles'); setUserMenuOpen(false); }}
+                    >
+                      <Shield size={14} /> Roles & Permissions
+                    </button>
+                  )}
+                  <div className="user-dropdown-divider" />
+                  <button className="user-dropdown-item user-dropdown-logout" onClick={handleLogout}>
+                    <LogOut size={14} /> Sign Out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

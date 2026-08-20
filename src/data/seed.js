@@ -108,3 +108,36 @@ export const REVENUE_HISTORY = [
   { month: 'Jul', revenue: 55600, target: 54000, customers: 76 },
   { month: 'Aug', revenue: 32100, target: 58000, customers: 80 },
 ];
+
+export const SEED_ROLES = ['Admin', 'Technician', 'Billing Agent', 'Support'];
+
+export const SEED_USERS = [
+  { id: 'u1', name: 'Rajesh Kumar', username: 'admin', password: 'admin123', role: 'Admin', email: 'rajesh@elmcomms.in', phone: '9876543210', active: true },
+  { id: 'u2', name: 'Murugan S', username: 'murugan', password: 'tech123', role: 'Technician', email: 'murugan@elmcomms.in', phone: '9865432109', active: true },
+  { id: 'u3', name: 'Lakshmi Priya', username: 'lakshmi', password: 'billing123', role: 'Billing Agent', email: 'lakshmi@elmcomms.in', phone: '9754321098', active: true },
+  { id: 'u4', name: 'Karthik R', username: 'karthik', password: 'tech123', role: 'Technician', email: 'karthik@elmcomms.in', phone: '9643210987', active: true },
+  { id: 'u5', name: 'Priya Dharshini', username: 'priya', password: 'support123', role: 'Support', email: 'priya@elmcomms.in', phone: '9532109876', active: true },
+];
+
+export const SEED_ROLE_PERMISSIONS = {
+  Admin: {
+    '/': true, '/customers': true, '/plans': true, '/billing': true,
+    '/complaints': true, '/network': true, '/staff': true,
+    '/reports': true, '/settings': true, '/roles': true, '/profile': true,
+  },
+  Technician: {
+    '/': true, '/customers': true, '/plans': false, '/billing': false,
+    '/complaints': true, '/network': true, '/staff': false,
+    '/reports': false, '/settings': false, '/roles': false, '/profile': true,
+  },
+  'Billing Agent': {
+    '/': true, '/customers': true, '/plans': true, '/billing': true,
+    '/complaints': true, '/network': false, '/staff': false,
+    '/reports': true, '/settings': false, '/roles': false, '/profile': true,
+  },
+  Support: {
+    '/': true, '/customers': true, '/plans': false, '/billing': false,
+    '/complaints': true, '/network': false, '/staff': false,
+    '/reports': false, '/settings': false, '/roles': false, '/profile': true,
+  },
+};
